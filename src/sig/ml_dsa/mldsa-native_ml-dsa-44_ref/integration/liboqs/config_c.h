@@ -25,11 +25,16 @@
 #endif
 #endif /* !__ASSEMBLER__ */
 
-/* Use OQS's FIPS202 via glue headers */
+/* Use OQS's FIPS202 via glue headers. A build can pass its own header with
+ * -DMLD_CONFIG_FIPS202_CUSTOM_HEADER=... instead. */
+#if !defined(MLD_CONFIG_FIPS202_CUSTOM_HEADER)
 #define MLD_CONFIG_FIPS202_CUSTOM_HEADER \
   "../../integration/liboqs/fips202_glue.h"
+#endif
+#if !defined(MLD_CONFIG_FIPS202X4_CUSTOM_HEADER)
 #define MLD_CONFIG_FIPS202X4_CUSTOM_HEADER \
   "../../integration/liboqs/fips202x4_glue.h"
+#endif
 
 /******************************************************************************
  * Name:        MLD_CONFIG_PARAMETER_SET

@@ -95,8 +95,10 @@
  *              the same API (see FIPS202.md).
  *
  *****************************************************************************/
+#if !defined(MLK_CONFIG_FIPS202_CUSTOM_HEADER)
 #define MLK_CONFIG_FIPS202_CUSTOM_HEADER \
   "../../integration/liboqs/fips202_glue.h"
+#endif
 
 /******************************************************************************
  * Name:        MLK_CONFIG_FIPS202X4_CUSTOM_HEADER
@@ -112,8 +114,10 @@
  *              the same API (see FIPS202.md).
  *
  *****************************************************************************/
+#if !defined(MLK_CONFIG_FIPS202X4_CUSTOM_HEADER)
 #define MLK_CONFIG_FIPS202X4_CUSTOM_HEADER \
   "../../integration/liboqs/fips202x4_glue.h"
+#endif
 
 /******************************************************************************
  * Name:        MLK_CONFIG_CUSTOM_ZEROIZE

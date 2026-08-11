@@ -155,4 +155,24 @@ if(OQS_ENABLE_SIG_ml_dsa_87_extmu)
     set(_ML_DSA_OBJS ${_ML_DSA_OBJS} $<TARGET_OBJECTS:ml_dsa_87_extmu>)
 endif()
 
+# ESP32 port (OQS_ESP32_BUILD): point mldsa-native's FIPS-202 hook at the
+# standalone Keccak glue in ESP_LIBOQS_PORTS_DIR (built once into common). The
+# glue is single-stream SHAKE only, so MLD_CONFIG_SERIAL_FIPS202_ONLY keeps the
+# x4 header out and matrix expansion serial.
+if(OQS_ESP32_BUILD)
+    foreach(_t ml_dsa_44_ref ml_dsa_65_ref ml_dsa_87_ref)
+        if(TARGET ${_t})
+            target_compile_options(${_t} PUBLIC
+                -DMLD_CONFIG_FIPS202_CUSTOM_HEADER="esp_mld_fips202_glue.h"
+                -DMLD_CONFIG_SERIAL_FIPS202_ONLY
+                -DMLD_POLY_UNIFORM_NBLOCKS=5)
+            target_include_directories(${_t} PRIVATE ${ESP_LIBOQS_PORTS_DIR})
+            # Keccak permutation counters in fips202_kyber.c (esp-pqc Kconfig LIBOQS_DEBUG_INSTRUMENTATION, default off).
+            if(CONFIG_LIBOQS_DEBUG_INSTRUMENTATION)
+                target_compile_definitions(${_t} PUBLIC LIBOQS_DEBUG_INSTRUMENTATION)
+            endif()
+        endif()
+    endforeach()
+endif()
+
 set(ML_DSA_OBJS ${_ML_DSA_OBJS} PARENT_SCOPE)

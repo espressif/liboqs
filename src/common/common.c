@@ -2,7 +2,10 @@
 
 #if !defined(OQS_USE_OPENSSL) && !defined(_WIN32) && !defined(OQS_HAVE_EXPLICIT_BZERO) && !defined(OQS_HAVE_EXPLICIT_MEMSET)
 // Request memset_s
+/* ESP32 port: ESP-IDF puts -D__STDC_WANT_LIB_EXT1__=0 on every TU (picolibc newlib-compat) and defaults to -Werror, so redefining it is fatal; defer to IDF's value as mbedtls/openthread do. Nothing is lost -- the memset_s branch below is unreachable there (CMAKE_HAVE_MEMSET_S OFF, and picolibc omits __STDC_LIB_EXT1__ with Annex K disabled). */
+#if !(defined(OQS_ESP32_BUILD) && defined(__STDC_WANT_LIB_EXT1__))
 #define __STDC_WANT_LIB_EXT1__ 1
+#endif
 #endif
 
 #include <oqs/common.h>
