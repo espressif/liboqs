@@ -51,6 +51,20 @@ if(OQS_ENABLE_KEM_ml_kem_768)
     target_include_directories(ml_kem_768_ref PRIVATE ${CMAKE_CURRENT_LIST_DIR}/mlkem-native_ml-kem-768_ref)
     target_include_directories(ml_kem_768_ref PRIVATE ${PROJECT_SOURCE_DIR}/src/common/pqclean_shims)
     target_compile_options(ml_kem_768_ref PUBLIC -DMLK_CONFIG_PARAMETER_SET=768 -DMLK_CONFIG_FILE="../../integration/liboqs/config_c.h")
+
+    if(OQS_ESP32_BUILD)
+        # ESP32: point mlkem-native's FIPS-202 hooks at the ports dir glue instead of the common SHA3 layer (impl built once into common); without this config_c.h keeps upstream's fips202_glue.h / fips202x4_glue.h.
+        target_compile_options(ml_kem_768_ref PUBLIC
+            -DMLK_CONFIG_FIPS202_CUSTOM_HEADER="esp_mlk_fips202_glue.h"
+            -DMLK_CONFIG_FIPS202X4_CUSTOM_HEADER="esp_mlk_fips202x4_glue.h")
+
+        # ESP32: restore upstream stack-only temporaries (~16-20 KB task stack for ML-KEM-768); see integration/liboqs/config_c.h.
+        if(DEFINED CONFIG_LIBOQS_MLK_HEAP_TEMPORARIES AND
+           NOT CONFIG_LIBOQS_MLK_HEAP_TEMPORARIES)
+            target_compile_definitions(ml_kem_768_ref PUBLIC MLK_HEAP_TEMPORARIES=0)
+        endif()
+    endif()
+
     set(_ML_KEM_OBJS ${_ML_KEM_OBJS} $<TARGET_OBJECTS:ml_kem_768_ref>)
 endif()
 

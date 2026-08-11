@@ -25,11 +25,39 @@
 #endif
 #endif /* !__ASSEMBLER__ */
 
+/* ESP32: CMakeLists.txt instead passes -D esp_mld_fips202_glue.h (ports dir standalone Keccak) with MLD_CONFIG_SERIAL_FIPS202_ONLY, since that glue is single-stream SHAKE only. symmetric.h is upstream either way. */
+#if !defined(OQS_ESP32_BUILD)
 /* Use OQS's FIPS202 via glue headers */
 #define MLD_CONFIG_FIPS202_CUSTOM_HEADER \
   "../../integration/liboqs/fips202_glue.h"
 #define MLD_CONFIG_FIPS202X4_CUSTOM_HEADER \
   "../../integration/liboqs/fips202x4_glue.h"
+#endif /* !OQS_ESP32_BUILD */
+
+#if defined(OQS_ESP32_BUILD)
+
+/* Heap-backed large temporaries (CONFIG_LIBOQS_MLD_HEAP_TEMPORARIES): mldsa-native routes its big per-call temporaries (mld_polymat ~30 KB, poly vectors ~5-6 KB each, ~56 KB peak) through MLD_ALLOC/MLD_FREE, which upstream puts on the caller's stack and so forces 80-100 KB FreeRTOS task stacks — too much SRAM to reserve permanently on ESP32. Backing them with malloc/free keeps them transient, still zeroized before free, and turns exhaustion into MLD_ERR_OUT_OF_MEMORY instead of a stack overflow; MLD_CONFIG_REDUCE_RAM further unions temporaries with disjoint lifetimes. Build defines MLD_HEAP_TEMPORARIES=0 to restore upstream stack-only behaviour. */
+#if !defined(MLD_HEAP_TEMPORARIES) || MLD_HEAP_TEMPORARIES
+#if defined(LIBOQS_MLD_EXTERNAL_ALLOC)
+/* Consumer supplies its own allocator (the secure-boot bootloader routes MLD_ALLOC through a TLSF pool via -D MLD_CONFIG_CUSTOM_ALLOC_FREE/MLD_CONFIG_REDUCE_RAM plus -include pqc_mld_alloc.h), so skip the malloc defaults to avoid redefinition. */
+#else
+#define MLD_CONFIG_REDUCE_RAM
+#define MLD_CONFIG_CUSTOM_ALLOC_FREE
+#if !defined(__ASSEMBLER__)
+#include <stdlib.h>
+#define MLD_CUSTOM_ALLOC(v, T, N) T *v = (T *)malloc(sizeof(T) * (N))
+#define MLD_CUSTOM_FREE(v, T, N) free(v)
+#endif /* !__ASSEMBLER__ */
+#endif /* LIBOQS_MLD_EXTERNAL_ALLOC */
+#endif /* !MLD_HEAP_TEMPORARIES || MLD_HEAP_TEMPORARIES */
+
+/* Verify-only surface (CONFIG_LIBOQS_MLD_VERIFY_ONLY): compiles out keygen and sign for the bootloader profile via upstream's config macros. */
+#if defined(LIBOQS_MLD_VERIFY_ONLY)
+#define MLD_CONFIG_NO_KEYPAIR_API
+#define MLD_CONFIG_NO_SIGN_API
+#endif /* LIBOQS_MLD_VERIFY_ONLY */
+
+#endif /* OQS_ESP32_BUILD */
 
 /******************************************************************************
  * Name:        MLD_CONFIG_PARAMETER_SET

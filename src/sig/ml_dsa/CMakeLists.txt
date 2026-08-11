@@ -38,6 +38,36 @@ if(OQS_ENABLE_SIG_ml_dsa_65)
     target_include_directories(ml_dsa_65_ref PRIVATE ${CMAKE_CURRENT_LIST_DIR}/mldsa-native_ml-dsa-65_ref)
     target_include_directories(ml_dsa_65_ref PRIVATE ${PROJECT_SOURCE_DIR}/src/common/pqclean_shims)
     target_compile_options(ml_dsa_65_ref PUBLIC -DMLD_CONFIG_PARAMETER_SET=65 -DMLD_CONFIG_FILE="../../integration/liboqs/config_c.h")
+
+    if(OQS_ESP32_BUILD)
+        # ESP32: point mldsa-native's FIPS-202 hook at the ports dir glue (impl built once into common); the glue is single-stream SHAKE only, so SERIAL_FIPS202_ONLY keeps symmetric.h off the x4 header and matrix expansion serial (5 blocks/poly -> 40*5 = 200 permutes). Without this config_c.h keeps upstream's fips202_glue.h / fips202x4_glue.h.
+        target_compile_options(ml_dsa_65_ref PUBLIC
+            -DMLD_CONFIG_FIPS202_CUSTOM_HEADER="esp_mld_fips202_glue.h"
+            -DMLD_CONFIG_SERIAL_FIPS202_ONLY
+            -DMLD_POLY_UNIFORM_NBLOCKS=5)
+
+        # ESP32: restore upstream stack-only temporaries (~80 KB task stacks); see integration/liboqs/config_c.h.
+        if(DEFINED CONFIG_LIBOQS_MLD_HEAP_TEMPORARIES AND
+           NOT CONFIG_LIBOQS_MLD_HEAP_TEMPORARIES)
+            target_compile_definitions(ml_dsa_65_ref PUBLIC MLD_HEAP_TEMPORARIES=0)
+        endif()
+
+        # ESP32: verify-only profile (bootloader); config_c.h maps this to MLD_CONFIG_NO_KEYPAIR_API / MLD_CONFIG_NO_SIGN_API.
+        if(CONFIG_LIBOQS_MLD_VERIFY_ONLY)
+            target_compile_definitions(ml_dsa_65_ref PUBLIC LIBOQS_MLD_VERIFY_ONLY)
+        endif()
+
+        # ESP32: consumer-provided allocator (e.g. the bootloader's TLSF pool) instead of the malloc/free defaults in config_c.h.
+        if(CONFIG_LIBOQS_MLD_EXTERNAL_ALLOC)
+            target_compile_definitions(ml_dsa_65_ref PUBLIC LIBOQS_MLD_EXTERNAL_ALLOC)
+        endif()
+
+        # ESP32: benchmark instrumentation (Keccak permutation counters in fips202_kyber.c). Default off.
+        if(CONFIG_LIBOQS_DEBUG_INSTRUMENTATION)
+            target_compile_definitions(ml_dsa_65_ref PUBLIC LIBOQS_DEBUG_INSTRUMENTATION)
+        endif()
+    endif()
+
     set(_ML_DSA_OBJS ${_ML_DSA_OBJS} $<TARGET_OBJECTS:ml_dsa_65_ref>)
 endif()
 

@@ -25,6 +25,18 @@
 #endif
 #endif /* !__ASSEMBLER__ */
 
+#if defined(OQS_ESP32_BUILD)
+/* ESP32: heap-backed large temporaries keep the ~10-13 KB of per-call ML-KEM-768 temporaries off the task stack; build defines MLK_HEAP_TEMPORARIES=0 to restore upstream stack-only behaviour. */
+#if !defined(MLK_HEAP_TEMPORARIES) || MLK_HEAP_TEMPORARIES
+#define MLK_CONFIG_CUSTOM_ALLOC_FREE
+#if !defined(__ASSEMBLER__)
+#include <stdlib.h>
+#define MLK_CUSTOM_ALLOC(v, T, N) T *v = (T *)malloc(sizeof(T) * (N))
+#define MLK_CUSTOM_FREE(v, T, N) free(v)
+#endif /* !__ASSEMBLER__ */
+#endif /* !MLK_HEAP_TEMPORARIES || MLK_HEAP_TEMPORARIES */
+#endif /* OQS_ESP32_BUILD */
+
 /******************************************************************************
  * Name:        MLK_CONFIG_EXTERNAL_API_QUALIFIER
  *
@@ -94,9 +106,13 @@
  *              replacement for mlkem/fips202/fips202.h, and exposing
  *              the same API (see FIPS202.md).
  *
+ *              ESP32 (OQS_ESP32_BUILD): CMakeLists.txt passes it as a -D pointing at esp_mlk_fips202_glue.h in the ports dir.
+ *
  *****************************************************************************/
+#if !defined(OQS_ESP32_BUILD)
 #define MLK_CONFIG_FIPS202_CUSTOM_HEADER \
   "../../integration/liboqs/fips202_glue.h"
+#endif
 
 /******************************************************************************
  * Name:        MLK_CONFIG_FIPS202X4_CUSTOM_HEADER
@@ -111,9 +127,13 @@
  *              replacement for mlkem/fips202/fips202x4.h, and exposing
  *              the same API (see FIPS202.md).
  *
+ *              ESP32 (OQS_ESP32_BUILD): CMakeLists.txt passes it as a -D pointing at esp_mlk_fips202x4_glue.h in the ports dir, which serializes the x4 calls.
+ *
  *****************************************************************************/
+#if !defined(OQS_ESP32_BUILD)
 #define MLK_CONFIG_FIPS202X4_CUSTOM_HEADER \
   "../../integration/liboqs/fips202x4_glue.h"
+#endif
 
 /******************************************************************************
  * Name:        MLK_CONFIG_CUSTOM_ZEROIZE

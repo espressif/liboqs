@@ -2,7 +2,10 @@
 
 #if !defined(OQS_USE_OPENSSL) && !defined(_WIN32) && !defined(OQS_HAVE_EXPLICIT_BZERO) && !defined(OQS_HAVE_EXPLICIT_MEMSET)
 // Request memset_s
+/* ESP32 port: ESP-IDF puts -D__STDC_WANT_LIB_EXT1__=0 on every TU (picolibc newlib-compat) and defaults to -Werror, so redefining it is fatal; defer to IDF's value as mbedtls/openthread do. Nothing is lost -- the memset_s branch below is unreachable there (CMAKE_HAVE_MEMSET_S OFF, and picolibc omits __STDC_LIB_EXT1__ with Annex K disabled). */
+#if !(defined(OQS_ESP32_BUILD) && defined(__STDC_WANT_LIB_EXT1__))
 #define __STDC_WANT_LIB_EXT1__ 1
+#endif
 #endif
 
 #include <oqs/common.h>
@@ -29,6 +32,20 @@
 
 #if defined(OQS_USE_OPENSSL)
 #include "ossl_helpers.h"
+#endif
+
+/* ESP32 port: weak malloc/calloc/free hooks the bootloader overrides to route allocations through a TLSF pool (pqc_bootloader_verify.c); upstream calls malloc/free directly, keeping OQS_MEM_* free of the GCC/Clang weak-symbol extension. */
+#if defined(OQS_ESP32_BUILD) && !defined(OQS_USE_OPENSSL)
+#define OQS_PLATFORM_MEM_HOOKS
+__attribute__((weak)) void *oqs_platform_malloc(size_t size) {
+	return malloc(size); // IGNORE memory-check
+}
+__attribute__((weak)) void *oqs_platform_calloc(size_t n, size_t size) {
+	return calloc(n, size); // IGNORE memory-check
+}
+__attribute__((weak)) void oqs_platform_free(void *ptr) {
+	free(ptr); // IGNORE memory-check
+}
 #endif
 
 /* Identifying the CPU is expensive so we cache the results in cpu_ext_data */
@@ -301,6 +318,8 @@ OQS_API void OQS_MEM_secure_free(void *ptr, size_t len) {
 OQS_API void OQS_MEM_insecure_free(void *ptr) {
 #if defined(OQS_USE_OPENSSL) && defined(OPENSSL_VERSION_NUMBER)
 	OSSL_FUNC(CRYPTO_free)(ptr, OPENSSL_FILE, OPENSSL_LINE);
+#elif defined(OQS_PLATFORM_MEM_HOOKS)
+	oqs_platform_free(ptr);
 #else
 	free(ptr); // IGNORE memory-check
 #endif
@@ -419,6 +438,8 @@ void OQS_MEM_aligned_secure_free(void *ptr, size_t len) {
 OQS_API void *OQS_MEM_malloc(size_t size) {
 #if defined(OQS_USE_OPENSSL)
 	return OSSL_FUNC(CRYPTO_malloc)(size, OPENSSL_FILE, OPENSSL_LINE);
+#elif defined(OQS_PLATFORM_MEM_HOOKS)
+	return oqs_platform_malloc(size);
 #else
 	return malloc(size); // IGNORE memory-check
 #endif
@@ -431,6 +452,8 @@ OQS_API void *OQS_MEM_calloc(size_t num_elements, size_t element_size) {
 	}
 	return OSSL_FUNC(CRYPTO_zalloc)(num_elements * element_size,
 	                                OPENSSL_FILE, OPENSSL_LINE);
+#elif defined(OQS_PLATFORM_MEM_HOOKS)
+	return oqs_platform_calloc(num_elements, element_size);
 #else
 	return calloc(num_elements, element_size); // IGNORE memory-check
 #endif

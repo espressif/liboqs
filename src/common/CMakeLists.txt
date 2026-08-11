@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+#
+# ESP32 port: OQS_EMBEDDED_MINIMAL_COMMON (Kconfig LIBOQS_MINIMAL_COMMON) strips SHA3/XKCP + pqclean fips202 from common — ML-KEM-768/ML-DSA-65 use the ports dir's fips202_kyber.c instead, avoiding XKCP's 64-bit KeccakP-1600-opt64.c on 32-bit targets. OQS_ESP32_BUILD OFF = identical to upstream.
 
 include(CheckSymbolExists)
 
@@ -65,6 +67,8 @@ else()
     endif()
 endif()
 
+# ESP32: OQS_EMBEDDED_MINIMAL_COMMON strips the upstream SHA3/XKCP + pqclean fips202 layer; ML-KEM-768 and ML-DSA-65 use the ports dir's fips202_kyber.c instead, avoiding XKCP's 64-bit KeccakP-1600-opt64.c on 32-bit targets. The upstream block below is byte-identical and simply not entered.
+if(NOT OQS_EMBEDDED_MINIMAL_COMMON)
 if(${OQS_USE_SHA3_OPENSSL})
     if (${OQS_ENABLE_SHA3_xkcp_low})
         add_subdirectory(sha3/xkcp_low)
@@ -79,6 +83,16 @@ else() # using XKCP
       add_subdirectory(sha3/avx512vl_low)
       list(APPEND SHA3_IMPL sha3/avx512vl_sha3.c sha3/avx512vl_sha3x4.c)
     endif()
+endif()
+endif()
+
+# ESP32: with the block above skipped, SHA3_IMPL stays empty and HEADER_FILE_ONLY excludes the four literal SHA3/fips202 sources from the add_library() lists below, so those lists stay upstream verbatim.
+if(OQS_EMBEDDED_MINIMAL_COMMON)
+    message(STATUS "liboqs common: MINIMAL — skipping SHA3/XKCP/pqclean fips202 (standalone Keccak in algorithm overrides)")
+    set(SHA3_IMPL "")
+    set_source_files_properties(sha3/sha3.c sha3/sha3x4.c
+                                pqclean_shims/fips202.c pqclean_shims/fips202x4.c
+                                PROPERTIES HEADER_FILE_ONLY TRUE)
 endif()
 
 if ((OQS_LIBJADE_BUILD STREQUAL "ON"))
@@ -96,6 +110,16 @@ add_library(common OBJECT ${AES_IMPL} aes/aes.c
                           pqclean_shims/fips202x4.c
                           ${LIBJADE_RANDOMBYTES}
                           rand/rand.c)
+
+# ESP32: compile the ports dir's standalone Keccak once here so pqcrystals_kyber_fips202_ref_* has a single definition in liboqs.a. Only place this tree reaches outside itself.
+if(OQS_ESP32_BUILD)
+    target_sources(common PRIVATE ${ESP_LIBOQS_PORTS_DIR}/fips202_kyber.c)
+endif()
+
+# ESP32: Keccak permutation counters in fips202_kyber.c (Kconfig LIBOQS_DEBUG_INSTRUMENTATION, default off).
+if(OQS_ESP32_BUILD AND CONFIG_LIBOQS_DEBUG_INSTRUMENTATION)
+    target_compile_definitions(common PRIVATE LIBOQS_DEBUG_INSTRUMENTATION)
+endif()
 
 # Implementations of the internal API to be exposed to test programs
 add_library(internal OBJECT ${AES_IMPL} aes/aes.c
