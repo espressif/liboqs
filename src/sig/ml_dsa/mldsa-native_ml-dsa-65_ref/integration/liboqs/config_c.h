@@ -329,4 +329,11 @@ static MLD_INLINE int mld_randombytes(uint8_t *ptr, size_t len)
 #define MLD_DEFAULT_NAMESPACE_PREFIX PQCP_MLDSA_NATIVE_MLDSA87_C
 #endif
 
+/* Allocator hook (OQS_MLDSA_ALLOC_HEADER CMake option): the named header
+ * defines MLD_CUSTOM_ALLOC / MLD_CUSTOM_FREE for the large temporaries. */
+#if defined(MLD_CONFIG_CUSTOM_ALLOC_FREE) && defined(OQS_MLD_ALLOC_HEADER) && \
+    !defined(__ASSEMBLER__)
+#include OQS_MLD_ALLOC_HEADER
+#endif
+
 #endif /* !MLD_INTEGRATION_LIBOQS_CONFIG_C_H */

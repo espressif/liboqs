@@ -139,4 +139,16 @@ if(OQS_ESP32_BUILD)
     endforeach()
 endif()
 
+# Allocator hook: route the large temporaries through the header named by
+# OQS_MLKEM_ALLOC_HEADER instead of the stack (MLD/MLK_CONFIG_CUSTOM_ALLOC_FREE).
+if(OQS_MLKEM_ALLOC_HEADER)
+    foreach(_t ml_kem_512_ref ml_kem_768_ref ml_kem_1024_ref)
+        if(TARGET ${_t})
+            target_compile_definitions(${_t} PUBLIC
+                MLK_CONFIG_CUSTOM_ALLOC_FREE
+                OQS_MLK_ALLOC_HEADER="${OQS_MLKEM_ALLOC_HEADER}")
+        endif()
+    endforeach()
+endif()
+
 set(ML_KEM_OBJS ${_ML_KEM_OBJS} PARENT_SCOPE)

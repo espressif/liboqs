@@ -175,4 +175,16 @@ if(OQS_ESP32_BUILD)
     endforeach()
 endif()
 
+# Allocator hook: route the large temporaries through the header named by
+# OQS_MLDSA_ALLOC_HEADER instead of the stack (MLD/MLK_CONFIG_CUSTOM_ALLOC_FREE).
+if(OQS_MLDSA_ALLOC_HEADER)
+    foreach(_t ml_dsa_44_ref ml_dsa_65_ref ml_dsa_87_ref)
+        if(TARGET ${_t})
+            target_compile_definitions(${_t} PUBLIC
+                MLD_CONFIG_CUSTOM_ALLOC_FREE
+                OQS_MLD_ALLOC_HEADER="${OQS_MLDSA_ALLOC_HEADER}")
+        endif()
+    endforeach()
+endif()
+
 set(ML_DSA_OBJS ${_ML_DSA_OBJS} PARENT_SCOPE)
