@@ -25,11 +25,16 @@
 #endif
 #endif /* !__ASSEMBLER__ */
 
-/* Use OQS's FIPS202 via glue headers */
+/* Use OQS's FIPS202 via glue headers. A build can pass its own header with
+ * -DMLD_CONFIG_FIPS202_CUSTOM_HEADER=... instead. */
+#if !defined(MLD_CONFIG_FIPS202_CUSTOM_HEADER)
 #define MLD_CONFIG_FIPS202_CUSTOM_HEADER \
   "../../integration/liboqs/fips202_glue.h"
+#endif
+#if !defined(MLD_CONFIG_FIPS202X4_CUSTOM_HEADER)
 #define MLD_CONFIG_FIPS202X4_CUSTOM_HEADER \
   "../../integration/liboqs/fips202x4_glue.h"
+#endif
 
 /******************************************************************************
  * Name:        MLD_CONFIG_PARAMETER_SET
@@ -322,6 +327,13 @@ static MLD_INLINE int mld_randombytes(uint8_t *ptr, size_t len)
 #define MLD_DEFAULT_NAMESPACE_PREFIX PQCP_MLDSA_NATIVE_MLDSA65_C
 #elif MLD_CONFIG_PARAMETER_SET == 87
 #define MLD_DEFAULT_NAMESPACE_PREFIX PQCP_MLDSA_NATIVE_MLDSA87_C
+#endif
+
+/* Allocator hook (OQS_MLDSA_ALLOC_HEADER CMake option): the named header
+ * defines MLD_CUSTOM_ALLOC / MLD_CUSTOM_FREE for the large temporaries. */
+#if defined(MLD_CONFIG_CUSTOM_ALLOC_FREE) && defined(OQS_MLD_ALLOC_HEADER) && \
+    !defined(__ASSEMBLER__)
+#include OQS_MLD_ALLOC_HEADER
 #endif
 
 #endif /* !MLD_INTEGRATION_LIBOQS_CONFIG_C_H */

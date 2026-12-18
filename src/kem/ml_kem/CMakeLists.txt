@@ -125,4 +125,30 @@ if(OQS_ENABLE_KEM_ml_kem_1024_icicle_cuda)
     set(_ML_KEM_OBJS ${_ML_KEM_OBJS} $<TARGET_OBJECTS:ml_kem_1024_icicle_cuda>)
 endif()
 
+# ESP32 port (OQS_ESP32_BUILD): point mlkem-native's FIPS-202 hooks at the
+# standalone Keccak glue in ESP_LIBOQS_PORTS_DIR (built once into common)
+# instead of the common SHA3 layer.
+if(OQS_ESP32_BUILD)
+    foreach(_t ml_kem_512_ref ml_kem_768_ref ml_kem_1024_ref)
+        if(TARGET ${_t})
+            target_compile_options(${_t} PUBLIC
+                -DMLK_CONFIG_FIPS202_CUSTOM_HEADER="esp_mlk_fips202_glue.h"
+                -DMLK_CONFIG_FIPS202X4_CUSTOM_HEADER="esp_mlk_fips202x4_glue.h")
+            target_include_directories(${_t} PRIVATE ${ESP_LIBOQS_PORTS_DIR})
+        endif()
+    endforeach()
+endif()
+
+# Allocator hook: route the large temporaries through the header named by
+# OQS_MLKEM_ALLOC_HEADER instead of the stack (MLD/MLK_CONFIG_CUSTOM_ALLOC_FREE).
+if(OQS_MLKEM_ALLOC_HEADER)
+    foreach(_t ml_kem_512_ref ml_kem_768_ref ml_kem_1024_ref)
+        if(TARGET ${_t})
+            target_compile_definitions(${_t} PUBLIC
+                MLK_CONFIG_CUSTOM_ALLOC_FREE
+                OQS_MLK_ALLOC_HEADER="${OQS_MLKEM_ALLOC_HEADER}")
+        endif()
+    endforeach()
+endif()
+
 set(ML_KEM_OBJS ${_ML_KEM_OBJS} PARENT_SCOPE)

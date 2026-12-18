@@ -34,6 +34,36 @@ option(OQS_EMBEDDED_BUILD "Compile liboqs for an Embedded environment without a 
 option(OQS_MEMOPT_BUILD "Build with memory-optimized implementations where available." OFF)
 option(OQS_USE_CUPQC "Utilize cuPQC as the backend for supported PQC algorithms." OFF)
 option(OQS_USE_ICICLE "Utilize ICICLE as the backend for supported PQC algorithms." OFF)
+# Allocator hook for the large per-call temporaries of mldsa-native and
+# mlkem-native. Empty (the default) keeps upstream's stack buffers. Otherwise
+# name a header, found on the include path, that defines MLD_CUSTOM_ALLOC /
+# MLD_CUSTOM_FREE (or MLK_CUSTOM_ALLOC / MLK_CUSTOM_FREE); see
+# MLD_CONFIG_CUSTOM_ALLOC_FREE in mldsa-native and mlkem-native.
+set(OQS_MLDSA_ALLOC_HEADER "" CACHE STRING "Header that supplies MLD_CUSTOM_ALLOC/MLD_CUSTOM_FREE for ML-DSA temporaries (empty = stack).")
+set(OQS_MLKEM_ALLOC_HEADER "" CACHE STRING "Header that supplies MLK_CUSTOM_ALLOC/MLK_CUSTOM_FREE for ML-KEM temporaries (empty = stack).")
+
+# ESP32 port: single switch for every Espressif change in this tree. OFF = upstream build (no ports dir, no standalone Keccak). ON requires the caller to set ESP_LIBOQS_PORTS_DIR (fips202_kyber.c + esp_ml{k,d}_fips202*_glue.h) and put it on the include path.
+option(OQS_ESP32_BUILD "Build the Espressif ESP-IDF port: standalone Keccak from the esp-pqc ports directory." OFF)
+
+# Strips the SHA3/XKCP + pqclean fips202 layers from common; only meaningful with OQS_ESP32_BUILD, whose remaining algorithms bring their own Keccak.
+option(OQS_EMBEDDED_MINIMAL_COMMON "Exclude the SHA3/XKCP layer from the common library (requires OQS_ESP32_BUILD)." OFF)
+
+if(OQS_ESP32_BUILD)
+    if(NOT DEFINED ESP_LIBOQS_PORTS_DIR)
+        message(FATAL_ERROR "OQS_ESP32_BUILD is ON but ESP_LIBOQS_PORTS_DIR is not set. "
+            "Point it at the esp-pqc port directory that holds fips202_kyber.c.")
+    endif()
+    if(NOT EXISTS "${ESP_LIBOQS_PORTS_DIR}/fips202_kyber.c")
+        message(FATAL_ERROR "OQS_ESP32_BUILD is ON but ESP_LIBOQS_PORTS_DIR "
+            "(${ESP_LIBOQS_PORTS_DIR}) does not contain fips202_kyber.c.")
+    endif()
+    message(STATUS "liboqs: ESP32 port enabled (ports dir: ${ESP_LIBOQS_PORTS_DIR})")
+    # Visible to every source file so config_c.h and the C overrides gate the same way the CMake code does.
+    add_compile_definitions(OQS_ESP32_BUILD)
+elseif(OQS_EMBEDDED_MINIMAL_COMMON)
+    message(FATAL_ERROR "OQS_EMBEDDED_MINIMAL_COMMON requires OQS_ESP32_BUILD: without the "
+        "port directory's standalone Keccak nothing supplies SHA3 to the algorithms.")
+endif()
 # --- Test Configuration ---
 option(OQS_ENABLE_TEST_CONSTANT_TIME_VALGRIND "Build test suite with support for Valgrind-based detection of non-constant time behaviour." OFF)
 option(OQS_ENABLE_TEST_CONSTANT_TIME_MEMSAN "Build test suite with support for MemorySanitizer-based detection of non-constant time behaviour." OFF)

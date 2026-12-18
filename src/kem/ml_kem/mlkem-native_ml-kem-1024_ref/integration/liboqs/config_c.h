@@ -95,8 +95,10 @@
  *              the same API (see FIPS202.md).
  *
  *****************************************************************************/
+#if !defined(MLK_CONFIG_FIPS202_CUSTOM_HEADER)
 #define MLK_CONFIG_FIPS202_CUSTOM_HEADER \
   "../../integration/liboqs/fips202_glue.h"
+#endif
 
 /******************************************************************************
  * Name:        MLK_CONFIG_FIPS202X4_CUSTOM_HEADER
@@ -112,8 +114,10 @@
  *              the same API (see FIPS202.md).
  *
  *****************************************************************************/
+#if !defined(MLK_CONFIG_FIPS202X4_CUSTOM_HEADER)
 #define MLK_CONFIG_FIPS202X4_CUSTOM_HEADER \
   "../../integration/liboqs/fips202x4_glue.h"
+#endif
 
 /******************************************************************************
  * Name:        MLK_CONFIG_CUSTOM_ZEROIZE
@@ -240,5 +244,12 @@ static MLK_INLINE int mlk_randombytes(uint8_t *ptr, size_t len)
    }
    #endif
 */
+
+/* Allocator hook (OQS_MLKEM_ALLOC_HEADER CMake option): the named header
+ * defines MLK_CUSTOM_ALLOC / MLK_CUSTOM_FREE for the large temporaries. */
+#if defined(MLK_CONFIG_CUSTOM_ALLOC_FREE) && defined(OQS_MLK_ALLOC_HEADER) && \
+    !defined(__ASSEMBLER__)
+#include OQS_MLK_ALLOC_HEADER
+#endif
 
 #endif /* !MLK_INTEGRATION_LIBOQS_CONFIG_C_H */
